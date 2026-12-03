@@ -1653,8 +1653,13 @@ json_encode = function(v)
       for i = 1, n do parts[i] = json_encode(v[i]) end
       return '[' .. table.concat(parts, ',') .. ']'
     else
-      for k, val in pairs(v) do
-        parts[#parts + 1] = json_encode(k) .. ':' .. json_encode(val)
+      -- 键排序输出：同一输入跨会话/跨线程逐字节稳定（pairs 遍历序在 LuaJIT 实例间不确定，
+      -- parity 对拍实锤：同 op 同内容不同键序 → 2026-12-03 改为字典序确定性输出）
+      local keys = {}
+      for k in pairs(v) do keys[#keys + 1] = tostring(k) end
+      table.sort(keys)
+      for _, k in ipairs(keys) do
+        parts[#parts + 1] = json_encode(k) .. ':' .. json_encode(v[k])
       end
       return '{' .. table.concat(parts, ',') .. '}'
     end

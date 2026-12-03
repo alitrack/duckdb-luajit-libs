@@ -31,8 +31,10 @@ jobs:
 
       - name: Arm B runtime — DuckDB CLI + luajit extension from community registry
         run: |
-          curl -Lso duckdb.zip "https://github.com/duckdb/duckdb/releases/download/${DUCKDB_VER}/duckdb_cli-linux_amd64.zip"
-          unzip -o -q duckdb.zip -d /tmp/duckdb-bin
+          # v2.x 资产名是连字符+tar.gz（v1.x 才是 duckdb_cli-linux_amd64.zip）
+          curl -Lso duckdb.tgz "https://github.com/duckdb/duckdb/releases/download/${DUCKDB_VER}/duckdb-cli-linux-amd64.tar.gz"
+          mkdir -p /tmp/duckdb-bin
+          tar xzf duckdb.tgz -C /tmp/duckdb-bin
           /tmp/duckdb-bin/duckdb --version
           /tmp/duckdb-bin/duckdb -unsigned -c "INSTALL luajit FROM community; LOAD luajit; SELECT 'luajit ext loaded' AS ok;"
           EXT_SO=$(find ~/.duckdb/extensions -name 'luajit.duckdb_extension' | head -1)

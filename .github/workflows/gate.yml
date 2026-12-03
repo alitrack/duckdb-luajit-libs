@@ -25,7 +25,7 @@ jobs:
 
       - name: Arm A runtime — build LuaJIT CLI from duckdb-luajit third_party (same lineage as embedded)
         run: |
-          git clone --depth 1 https://github.com/alitrack/duckdb-luajit.git /tmp/luajit-ext
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/alitrack/duckdb-luajit.git /tmp/luajit-ext
           make -C /tmp/luajit-ext/third_party/LuaJIT/src -j2
           /tmp/luajit-ext/third_party/LuaJIT/src/luajit -v
 

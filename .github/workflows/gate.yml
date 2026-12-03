@@ -1,0 +1,47 @@
+name: release-gate
+
+# 双仓零漂移门（docs/dual-repo-discipline.md）：INDEX.v2 供应链一致性 + 全 lib 语法门
+# + parity 双臂对拍。push=发布（registry=main），所以 main 上每笔提交都必须过门。
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # 与本机基线对齐的 DuckDB 版本（社区注册表有 luajit 构建的版本线，2026-12-03 CLI 实证）
+  DUCKDB_VER: v2.0.1
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        # check2 用 `git log -1 -- <path>` 对比 INDEX.v2 版本列，需要完整历史
+        with:
+          fetch-depth: 0
+
+      - name: Arm A runtime — build LuaJIT CLI from duckdb-luajit third_party (same lineage as embedded)
+        run: |
+          git clone --depth 1 https://github.com/alitrack/duckdb-luajit.git /tmp/luajit-ext
+          make -C /tmp/luajit-ext/third_party/LuaJIT/src -j2
+          /tmp/luajit-ext/third_party/LuaJIT/src/luajit -v
+
+      - name: Arm B runtime — DuckDB CLI + luajit extension from community registry
+        run: |
+          curl -Lso duckdb.zip "https://github.com/duckdb/duckdb/releases/download/${DUCKDB_VER}/duckdb_cli-linux_amd64.zip"
+          unzip -o -q duckdb.zip -d /tmp/duckdb-bin
+          /tmp/duckdb-bin/duckdb --version
+          /tmp/duckdb-bin/duckdb -unsigned -c "INSTALL luajit FROM community; LOAD luajit; SELECT 'luajit ext loaded' AS ok;"
+          EXT_SO=$(find ~/.duckdb/extensions -name 'luajit.duckdb_extension' | head -1)
+          echo "EXT_SO=$EXT_SO" >> "$GITHUB_ENV"
+
+      - name: release gate (INDEX.v2 integrity + syntax + parity)
+        env:
+          LUAJIT_CLI: /tmp/luajit-ext/third_party/LuaJIT/src/luajit
+          DUCKDB_BIN: /tmp/duckdb-bin/duckdb
+          # EXT_SO 由上一步写进 GITHUB_ENV
+        run: |
+          bash scripts/release_gate.sh

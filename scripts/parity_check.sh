@@ -7,8 +7,8 @@
 # 退出码: 全部 lib 对拍一致 = 0；任一臂缺哨兵/失配 = 非 0
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-EXT_SO=/mnt/d/wsl2/luajit/build/release/luajit.duckdb_extension
-LUAJIT_CLI=/mnt/d/wsl2/luajit/third_party/LuaJIT/src/luajit
+EXT_SO=${EXT_SO:-/mnt/d/wsl2/luajit/build/release/luajit.duckdb_extension}
+LUAJIT_CLI=${LUAJIT_CLI:-/mnt/d/wsl2/luajit/third_party/LuaJIT/src/luajit}
 DUCKDB_BIN=${DUCKDB_BIN:-$HOME/.local/bin/duckdb}
 WORK=/tmp/parity/$(date +%Y%m%d-%H%M%S)
 mkdir -p "$WORK"

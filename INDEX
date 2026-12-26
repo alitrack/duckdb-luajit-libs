@@ -66,3 +66,4 @@ soundex|libs/udf/soundex.lua
 zlib|libs/udf/zlib.lua
 fun|libs/udf/fun.lua
 vips|libs/ffi/vips.lua
+plot|libs/viz/plot.lua

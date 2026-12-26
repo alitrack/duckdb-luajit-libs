@@ -16,7 +16,7 @@ English README: [README.md](README.md)
 | 目录 | 定位 | 示例 |
 |---|---|---|
 | `libs/datasource/` | **数据源**——读文件/目录/格式，补 DuckDB 读不了的数据 | dicom（医疗影像）、dirscan（目录元数据）、inv_ofd（数电发票 OFD 解析）、tdx（通达信行情数据） |
-| `libs/export/` | **导出**——存储过程式 COPY 导出（query/表 → parquet/csv/json） | export（Lua 里一条 COPY TO） |
+| `libs/export/` | **导出**——存储过程式 COPY 导出（query/表 → parquet/csv/json）+ 成品表格文本出口 | export（Lua 里一条 COPY TO）、threeline（SQL → 学术三线表：LaTeX booktabs / Typst / Unicode / HTML） |
 | `libs/etl/` | **ETL 流程层**——审计日志、幂等加载校验、错误自愈、SQL 组件化、增量加载、缓慢变化维度、Lance 落地端 | etl（audit/validate/safe/q）、incremental、scd2、to_lance |
 | `libs/parser/` | **解析器**——数据结构/文本解析（JSON/JSONPath/YAML/XML/TOML/INI/Markdown/RSS/CSV/HTML/EPUB/日志…） | json（vendored rxi/json.lua）、yaml、xml、tomlini、markdown、jsonpatch、jsonpath、rss、csvdialect、htmlx、epub、zip_list（zip 清单）、unzip（deflate 解压）、id3 |
 | `libs/udf/` | **标量函数**——算法/编码/数学/字符串/网络/LLM UDF | base64、crc32、uuid、html_escape、iconv（编码检测/转码/语言检测）、cncheck（身份证/统一社会信用代码/银行卡/手机校验位 + 15→18 位转换）、fuzzy（相似度/距离）、tail_file（增量 tail）、qr（二维码生成）、cidr（网络 CIDR/IPv4/6）、pinyin（中文→拼音，pypinyin 词典 vendored）、llm_extract（LLM 结构化提取）、jev_ask（类型化决策读数：带概率的语义判定） |
@@ -38,6 +38,7 @@ English README: [README.md](README.md)
 | `libs/datasource/dicom.lua` | datasource | DICOM 医疗影像 19 tag（Explicit VR LE） | 无 |
 | `libs/datasource/dirscan.lua` | datasource | 目录扫描：文件类型 + EXIF（相机/时间）+ PDF /Info | 无 |
 | `libs/export/export.lua` | export | 存储过程式导出：`export({query\|tbl, file, format})` → COPY TO parquet/csv/json | 无（需普通模式，_duckdb_call） |
+| `libs/export/threeline.lua` | export | SQL → 学术三线表：`luajit_s('threeline', {'sql':…, 'style':…})` 一条调用返回成品文本，四种风格——**latex**（booktabs `\toprule/\midrule/\bottomrule`，默认）/ **typst**（`#table` + 三道 `table.hline`）/ **unicode**（CJK 双宽对齐终端三线表）/ **html**（内联 CSS 片段）。列序与列型走 `DESCRIBE`（Lua 表键序不稳定）；对齐按列型驱动（数值列右对齐，同 pandas `to_latex` 惯例）；**BIGINT/UBIGINT/HUGEINT 自动 `::VARCHAR` 包装取数**（桥把 int64 push 成 double，>2^53 丢精度——实测 `123456789012345678` 逐位保真）；**重复列名直接报错**（桥行表按列名做键，否则静默丢数）。可选 `digits`（浮点有效位，默认 6）、`null_text`（默认空串）。落盘走 SQL 侧 `COPY (SELECT luajit_s(...)) TO 't.tex' (FORMAT CSV, QUOTE '', DELIMITER ',')`。生态空白：DuckDB 自带 `.mode latex` 是全线网格表、社区注册表 496 个扩展无 booktabs 风格输出件——本库补这个风格位。E2E：33 项 Lua 单测（mock 桥）+ 9 组 DuckDB 断言 + install/COPY 双通道实测 | 无（需普通模式，_duckdb_query） |
 | `libs/parser/json.lua` | parser | JSON 解析/编码（[rxi/json.lua](https://github.com/rxi/json.lua)，MIT） | 无 |
 | `libs/parser/yaml.lua` | parser | YAML 解析/编码（自包含纯 Lua）——嵌套映射/序列、行内流式、块标量、注释、标量类型；`op=load` YAML→JSON（配 `json_extract`），`op=encode` JSON→YAML。支持子集诚实标注（无锚点/别名/多文档） | 无 |
 | `libs/parser/xml.lua` | parser | XML 解析（自包含纯 Lua，xml2js 风格对象化：属性→`@名`、重复子标签→数组、叶子文本→字符串）。`op=load` XML→JSON；`op=find` 简单路径 `//tag/sub`；`op=attr` 取属性；`op=text` 去标签纯文本（保序） | 无 |
@@ -117,7 +118,7 @@ LOAD 'luajit';
 
 -- 0. 看仓库里有哪些库（INDEX 协议，自动缓存）
 SELECT * FROM luajit_module(mode := 'list_remote');
--- → available libs: dicom / dirscan / export / json / base64 / crc32 / uuid / html_escape / iconv / llm_extract / zip_list / unzip / inv_ofd / incremental / scd2 / to_lance / tdx / psi / entity / privacy / plot
+-- → available libs: dicom / dirscan / export / json / base64 / crc32 / uuid / html_escape / iconv / llm_extract / zip_list / unzip / inv_ofd / incremental / scd2 / to_lance / tdx / psi / entity / privacy / plot / threeline
 
 -- 1. 一条 SQL 装库并注册（标量 UDF 直接可调用）
 SELECT * FROM luajit_module(mode := 'install', sql_name := 'base64');

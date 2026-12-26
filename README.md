@@ -17,7 +17,7 @@ Works with [duckdb-luajit](https://github.com/alitrack/duckdb-luajit). Formats D
 | Directory | Purpose | Examples |
 |---|---|---|
 | `libs/datasource/` | **Data sources** — read files/dirs/formats DuckDB cannot | dicom (medical imaging), dirscan (directory metadata), tdx (TDX stock data) |
-| `libs/export/` | **Export** — stored-procedure style COPY export (query/table → parquet/csv/json) | export (one COPY TO in Lua) |
+| `libs/export/` | **Export** — stored-procedure style COPY export (query/table → parquet/csv/json) + formatted table text out | export (one COPY TO in Lua), threeline (SQL → academic three-line tables: LaTeX booktabs / Typst / unicode / HTML) |
 | `libs/etl/` | **ETL flow layer** — audit log, idempotent load validation, error self-healing, componentized SQL | etl (audit/validate/safe/q) |
 | `libs/parser/` | **Parsers** — data structures / text (JSON/JSONPath/YAML/XML/TOML/INI/Markdown/RSS/CSV/HTML/EPUB/logs…) | json (vendored rxi/json.lua), yaml, xml, tomlini, markdown, jsonpatch, jsonpath, rss, csvdialect, htmlx, epub, zip_list, unzip, id3 |
 | `libs/udf/` | **Scalar UDFs** — algorithms / encodings / math / string / network / QR | base64, crc32, uuid, html_escape, iconv, cncheck (incl. 15→18 ID conversion), fuzzy, tail_file, qr, cidr, pinyin (zh→pinyin, vendored pypinyin dict), llm_extract, jev_ask |
@@ -41,6 +41,7 @@ Works with [duckdb-luajit](https://github.com/alitrack/duckdb-luajit). Formats D
 | `libs/datasource/dicom.lua` | datasource | DICOM medical imaging 19 tags (Explicit VR LE) | none |
 | `libs/datasource/dirscan.lua` | datasource | Directory scan: file types + EXIF (camera/time) + PDF /Info | none |
 | `libs/export/export.lua` | export | Stored-procedure export: `export({query\|tbl, file, format})` → COPY TO parquet/csv/json | none (needs normal mode, `_duckdb_call`) |
+| `libs/export/threeline.lua` | export | SQL → academic three-line (booktabs) tables: `luajit_s('threeline', {sql, style})` → LaTeX `\toprule/\midrule/\bottomrule` (default) / Typst `#table`+`table.hline` / unicode (CJK-aware width) / HTML fragment. Column order & types via `DESCRIBE` (Lua key order is unstable); alignment is type-driven (numeric → right, pandas `to_latex` convention); BIGINT/UBIGINT/HUGEINT columns are auto-cast to VARCHAR in the display query (the bridge pushes int64 as double — precision lost past 2^53); duplicate column names are rejected (bridge rows are keyed by column name → silent loss otherwise). Persist via `COPY (SELECT luajit_s(...)) TO 't.tex' (FORMAT CSV, QUOTE '', DELIMITER ',')`. DuckDB's own `.mode latex` emits a full-grid table, and the community registry has no booktabs-style output extension — this fills the style gap | none (needs normal mode, `_duckdb_query`) |
 | `libs/parser/json.lua` | parser | JSON parse/encode ([rxi/json.lua](https://github.com/rxi/json.lua), MIT) | none |
 | `libs/parser/yaml.lua` | parser | YAML parse/encode (self-contained pure Lua) — nested maps/seqs, inline flow, block scalars, comments, scalar types; `op=load` YAML→JSON (use with `json_extract`), `op=encode` JSON→YAML. Subset honestly documented (no anchors/aliases/multi-doc) | none |
 | `libs/parser/xml.lua` | parser | XML parser (self-contained pure Lua, xml2js-style: attrs→`@name`, repeated tags→array, leaf text→string). `op=load` XML→JSON; `op=find` simple path `//tag/sub`; `op=attr` get attribute; `op=text` strip tags to text (order-preserving) | none |
@@ -96,7 +97,7 @@ LOAD 'luajit';
 
 -- 0. List available libs (INDEX protocol, cached automatically)
 SELECT * FROM luajit_module(mode := 'list_remote');
--- → available libs: dicom / dirscan / export / json / base64 / crc32 / uuid / html_escape / sudoku / tdx / psi / entity / privacy / plot
+-- → available libs: dicom / dirscan / export / json / base64 / crc32 / uuid / html_escape / sudoku / tdx / psi / entity / privacy / plot / threeline
 
 -- 1. Install & register with one statement (scalar UDFs callable right away)
 SELECT * FROM luajit_module(mode := 'install', sql_name := 'base64');
